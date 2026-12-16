@@ -32,8 +32,8 @@
     poly(circle(820, 700, 140, 18), { class: 'lake' }),
   ]);
   const water_name = fc([
-    { type: 'Feature', properties: { class: 'river', name: 'Morava River' }, geometry: { type: 'LineString', coordinates: riverLine.map(P) } },
-    point([820, 700], { class: 'lake', name: 'Mill Pond' }),
+    { type: 'Feature', properties: { class: 'river', name: 'Morava', 'name:en': 'Morava River' }, geometry: { type: 'LineString', coordinates: riverLine.map(P) } },
+    point([820, 700], { class: 'lake', name: 'Mlýnský rybník', 'name:en': 'Mill Pond' }),
   ]);
 
   // --- landcover / landuse -------------------------------------------------
@@ -162,12 +162,13 @@
   const poi = fc(pois);
 
   // --- places ---------------------------------------------------------------
+  // local names (name) plus English where a translation exists (name:en), as in OpenMapTiles
   const place = fc([
-    point([-80, -120 - 250], { class: 'suburb', name: 'Old Town', rank: 1 }),
-    point([200, 620], { class: 'suburb', name: 'North Hill', rank: 1 }),
-    point([1250, -600], { class: 'neighbourhood', name: 'Factory Quarter', rank: 2 }),
-    point([-1150, 300], { class: 'neighbourhood', name: 'Riverside', rank: 2 }),
-    point([450, -650], { class: 'neighbourhood', name: 'Station District', rank: 3 }),
+    point([-80, -120 - 250], { class: 'suburb', name: 'Staré Město', 'name:en': 'Old Town', rank: 1 }),
+    point([200, 620], { class: 'suburb', name: 'Severní kopec', 'name:en': 'North Hill', rank: 1 }),
+    point([1250, -600], { class: 'neighbourhood', name: 'Tovární čtvrť', rank: 2 }),
+    point([-1150, 300], { class: 'neighbourhood', name: 'Nábřeží', 'name:en': 'Riverside', rank: 2 }),
+    point([450, -650], { class: 'neighbourhood', name: 'Nádraží', 'name:en': 'Nádraží', rank: 3 }),
   ]);
 
   window.LAB_DATA = { center: C, transportation, transportation_name: transportation, building, tree3d, poi, place, water, water_name, landcover, landuse };

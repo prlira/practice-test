@@ -11,10 +11,11 @@
   maplibregl.addProtocol('lab', async (params) => {
     const m = params.url.match(/fonts\/([^/]+)\/(\d+)-\d+\.pbf/);
     const stack = decodeURIComponent(m[1]).split(',')[0].trim();
-    if (m[2] !== '0') return { data: new ArrayBuffer(0) };
     const file = { 'Noto Sans Medium': 'Noto_Sans_Medium', 'Noto Sans Italic': 'Noto_Sans_Italic' }[stack] || 'Noto_Sans_Regular';
-    fontCache[file] ||= Uint8Array.from(atob(window.LAB_FONTS[file]), (ch) => ch.charCodeAt(0)).buffer;
-    return { data: fontCache[file].slice(0) };
+    const b64 = window.LAB_FONTS[file][m[2]];
+    if (!b64) return { data: new ArrayBuffer(0) };
+    fontCache[file + m[2]] ||= Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer;
+    return { data: fontCache[file + m[2]].slice(0) };
   });
 
   // ---------- maps ----------
@@ -65,6 +66,39 @@
     return '{\n' + Object.entries(v).map(([k, x]) => ni + JSON.stringify(k) + ': ' + fmt(x, ni)).join(',\n') + '\n' + ind + '}';
   }
   const fmtLayers = (L) => '[\n' + L.map((l) => '  ' + fmt(l, '  ')).join(',\n') + '\n]';
+  // Annotated version for the editor: one property per line, each with a comment on its options,
+  // plus commented-out properties you could switch on (stripped before parsing).
+  const { DOC, MORE, stripComments } = window.LAB_DOCS;
+  function annotate(L) {
+    const out = ['['];
+    const prop = (k, v, ind, comma) => {
+      const vl = fmt(v, ind).split('\n');
+      const first = ind + JSON.stringify(k) + ': ' + vl[0] + (vl.length === 1 && comma ? ',' : '');
+      if (DOC[k]) out.push(ind + '// ' + DOC[k]);
+      out.push(first);
+      vl.slice(1).forEach((x, i) => out.push(x + (i === vl.length - 2 && comma ? ',' : '')));
+    };
+    L.forEach((layer, li) => {
+      out.push('  {');
+      const keys = Object.keys(layer);
+      keys.forEach((k, ki) => {
+        const comma = ki < keys.length - 1;
+        const v = layer[k];
+        if ((k === 'paint' || k === 'layout') && v && typeof v === 'object') {
+          out.push(k === 'layout' ? '    // layout: what and where (changing it places labels again)' : '    // paint: how it looks (cheap to change live)');
+          out.push(`    "${k}": {`);
+          const pk = Object.keys(v);
+          pk.forEach((p, pi) => prop(p, v[p], '      ', pi < pk.length - 1));
+          const more = ((MORE[layer.type] || {})[k] || []).filter((m) => !pk.some((p) => m.startsWith("'" + p + "'")));
+          if (more.length) { out.push('      // other options you could switch on:'); more.forEach((m) => out.push('      //   ' + m)); }
+          out.push('    }' + (comma ? ',' : ''));
+        } else prop(k, v, '    ', comma);
+      });
+      out.push('  }' + (li < L.length - 1 ? ',' : ''));
+    });
+    out.push(']');
+    return out.join('\n');
+  }
 
   // ---------- exercises ----------
   let cur = EX[0], view = 'model', mine = null, sync = false;
@@ -92,15 +126,39 @@
     const body = {
       concept: e.explain,
       spot: `<div class="spoil hidden" id="spoil"><p>${e.spot}</p></div>`,
-      say: `<p class="say">${esc(e.say)}</p><p style="color:var(--soft);font-size:14px">Say it in your own words. Structure: what I see → the rule behind it → my change → what I'd check next.</p>`,
+      say: sayHTML(e.say),
       careful: '<ul>' + e.careful.map((c) => `<li>${esc(c)}</li>`).join('') + '</ul>',
       follow: '<dl class="fu">' + e.followups.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('') + '</dl>',
-      model: `<pre>${esc(fmtLayers(e.after))}</pre>${e.light ? `<p>Plus the root light: <code>${esc(JSON.stringify(e.light))}</code></p>` : ''}`,
+      model: `<pre>${esc(annotate(e.after))}</pre>${e.light ? `<p>Plus the root light: <code>${esc(JSON.stringify(e.light))}</code></p>` : ''}`,
       ai: `<p>A scoped prompt I'd use here:</p><pre style="white-space:pre-wrap">${esc(e.ai)}</pre><p style="font-size:14px;color:var(--soft)">Note the shape: one layer, one decision, a limit, and a request for reasoning. See <a href="#ai">How I use Claude</a>.</p>`,
     }[tab];
     $('tabbody').innerHTML = body;
     const sp = $('spoil'); if (sp) sp.addEventListener('click', () => sp.classList.remove('hidden'), { once: true });
   }
+
+  const lc = (t) => (/^(I\b|[A-Z]{2})/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
+  function sayHTML(y) {
+    return `<div class="say3"><div><b>Principle used</b><p>${esc(y.principle)}</p></div>
+      <div><b>Stylistic decision</b><p>${esc(y.decision)}. <span class="vs">Compared with:</span> ${esc(y.compare)}.</p></div>
+      <div><b>How I execute it</b><p>${esc(y.execute)}</p></div></div>
+      <h4 style="margin:14px 0 4px">As one answer (about 30 seconds)</h4>
+      <p class="say">"The principle here is: ${esc(lc(y.principle))} So I chose ${esc(lc(y.decision))}, rather than ${esc(y.compare)}. In the code, ${esc(lc(y.execute))}"</p>`;
+  }
+  // hover: building features get feature-state hover under the mouse (used by the hover drill)
+  function addHover(map) {
+    let hid = null;
+    map.on('mousemove', (e) => {
+      if (!map.getSource('building')) return;
+      const f = map.queryRenderedFeatures(e.point).find((x) => x.source === 'building');
+      const nid = f ? f.id : null;
+      if (nid === hid) return;
+      if (hid != null) map.setFeatureState({ source: 'building', id: hid }, { hover: false });
+      hid = nid;
+      if (hid != null) map.setFeatureState({ source: 'building', id: hid }, { hover: true });
+    });
+    map.on('style.load', () => { hid = null; });
+  }
+  addHover(mapA); addHover(mapB);
 
   function setView(v) {
     view = v;
@@ -118,7 +176,7 @@
     document.querySelectorAll('#exList button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === cur.id)));
     $('exGroup').textContent = cur.group + ' · ' + cur.title;
     $('exAsk').textContent = cur.ask;
-    $('ed').value = fmtLayers(cur.before);
+    $('ed').value = annotate(cur.before);
     $('checks').innerHTML = cur.checks.map(([n]) => `<li>${esc(n)}</li>`).join('');
     errA.length = 0; errB.length = 0; showErrs();
     const cam = camOf(cur.cam);
@@ -131,17 +189,18 @@
 
   function parseEd() {
     let L;
-    try { L = JSON.parse($('ed').value); } catch (err) {
+    const clean = stripComments($('ed').value);
+    try { L = JSON.parse(clean); } catch (err) {
       const m = String(err.message).match(/position (\d+)/);
-      const line = m ? $('ed').value.slice(0, +m[1]).split('\n').length : null;
+      const line = m ? clean.slice(0, +m[1]).split('\n').length : null;
       errB.length = 0; errB.push('JSON syntax: ' + err.message + (line ? ' (line ' + line + ')' : '')); showErrs(); return null;
     }
     return Array.isArray(L) ? L : [L];
   }
   $('bApply').onclick = () => { const L = parseEd(); if (!L) return; mine = L; setView('mine'); runChecks(L); };
   $('bCheck').onclick = () => { const L = parseEd(); if (L) runChecks(L); };
-  $('bReset').onclick = () => { $('ed').value = fmtLayers(cur.before); mine = null; $('checks').innerHTML = cur.checks.map(([n]) => `<li>${esc(n)}</li>`).join(''); setView('model'); };
-  $('bModel').onclick = () => { $('ed').value = fmtLayers(cur.after); };
+  $('bReset').onclick = () => { $('ed').value = annotate(cur.before); mine = null; $('checks').innerHTML = cur.checks.map(([n]) => `<li>${esc(n)}</li>`).join(''); setView('model'); };
+  $('bModel').onclick = () => { $('ed').value = annotate(cur.after); };
   $('bCopy').onclick = async (e) => { try { await navigator.clipboard.writeText($('ed').value); e.target.textContent = 'Copied'; setTimeout(() => (e.target.textContent = 'Copy'), 1200); } catch { e.target.textContent = 'Select and copy'; } };
   function runChecks(L) {
     const s = JSON.stringify(L, null, 1);
@@ -228,7 +287,7 @@
     if (s.extrude) { const li = style.layers.findIndex((l) => l.metadata.group === 'labels'); style.layers.splice(li, 0, extrusion, trees); style.light = light; shown = [extrusion, trees]; }
     $('stepNote').innerHTML = s.note;
     const head = i === 0 ? '{\n  "version": 8,\n  "name": "Labtown",\n  "glyphs": "lab://fonts/{fontstack}/{range}.pbf",\n  "sources": { "transportation": { "type": "geojson", "data": "…" }, "…": {} },\n  "layers": ' : (s.extrude ? '// 3D: buildings swap to fill-extrusion, plus "light" at the root\n"light": ' + JSON.stringify(light) + ',\n"layers": [ …, ' : '// layers added in this step (inserted in drawing order)\n');
-    $('stepCode').textContent = head + fmtLayers(shown) + (i === 0 ? '\n}' : '');
+    $('stepCode').textContent = head + annotate(shown) + (i === 0 ? '\n}' : '');
     if (!mapC) return;
     mapC.setStyle(style, { diff: false });
     const cam = camOf(s.cam); mapC.easeTo({ ...cam, duration: 800 });
@@ -250,15 +309,11 @@
 
   // ---------- mock interview ----------
   $('qa').innerHTML = QA.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
-  let timerId = null, left = 0;
-  const tick = () => { $('timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); };
-  function endMock() { clearInterval(timerId); timerId = null; locked = false; setView(view); drawTab(); }
+  // practice mode: a random exercise with the answers hidden until you reveal them (no timer)
   $('bMock').onclick = () => {
     const pool = EX.filter((e) => e.id !== cur.id); const pick = pool[Math.floor(Math.random() * pool.length)];
     select(pick.id); locked = true; setView('model'); drawTab();
-    left = 180; tick(); clearInterval(timerId);
-    timerId = setInterval(() => { left--; tick(); if (left <= 0) endMock(); }, 1000);
     document.getElementById('exercises').scrollIntoView();
   };
-  $('bStop').onclick = () => { left = 0; tick(); endMock(); };
+  $('bStop').onclick = () => { locked = false; setView(view); drawTab(); };
 }

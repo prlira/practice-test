@@ -75,7 +75,7 @@
   ];
 
   const sources = Object.fromEntries(['transportation', 'transportation_name', 'building', 'tree3d', 'poi', 'place', 'water', 'water_name', 'landcover', 'landuse']
-    .map((k) => [k, { type: 'geojson', data: window.LAB_DATA[k] }]));
+    .map((k) => [k, { type: 'geojson', data: window.LAB_DATA[k], generateId: true }]));
 
   // Build a full style: base layers minus dropped groups, with exercise layers in a slot.
   function build({ drop = [], insert = [], slot = 'labels', light, sky } = {}) {

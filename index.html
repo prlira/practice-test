@@ -14,7 +14,7 @@
 <header class="top">
   <b>Map style interview lab</b>
   <nav aria-label="Sections">
-    <a href="#primer">match · step · case</a><a href="#exercises">Exercises</a><a href="#start">Where I start</a><a href="#ai">How I use Claude</a><a href="#mock">Mock interview</a>
+    <a href="#primer">match · step · case</a><a href="#exercises">Exercises</a><a href="#maptiler">MapTiler</a><a href="#start">Where I start</a><a href="#ai">How I use Claude</a><a href="#mock">Mock interview</a>
   </nav>
 </header>
 
@@ -83,6 +83,53 @@
         </div>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- ───────────── MAPTILER ───────────── -->
+<section id="maptiler">
+  <h2>Working with MapTiler: real tiles, real styles</h2>
+  <p class="lead">The same before/after drill on MapTiler Streets, Dataviz and Terrain, with your key. These are JavaScript tasks: change a MapTiler style at runtime the way customers and the SDK do.</p>
+  <div class="lab">
+    <nav class="list" id="mtList" aria-label="MapTiler exercises"></nav>
+    <div>
+      <div class="ask"><small id="mtTitle"></small><p id="mtAsk"></p></div>
+      <div class="maps" id="mtMaps">
+        <div class="pane"><div class="tag"><span class="b">Before</span></div><div class="map" id="mtA"></div></div>
+        <div class="pane"><div class="tag"><span class="g" id="mtRight">After</span></div><div class="map" id="mtB"></div></div>
+      </div>
+      <div class="errs" id="mtErrs" aria-live="polite"></div>
+      <div class="work">
+        <div>
+          <h3>The code (runs after the style loads; <code>map</code>, <code>LAB</code> and <code>KEY</code> are in scope)</h3>
+          <textarea id="mtEd" spellcheck="false" aria-label="MapTiler JavaScript"></textarea>
+          <div class="btns"><button class="pri" id="mtRun">Run my code (right map)</button><button id="mtReset">Reset</button><button id="mtModel">Load model answer</button></div>
+        </div>
+        <div>
+          <div class="tabs" role="tablist" id="mtTabs"><button data-t="concept">Concept</button><button data-t="spot">What's wrong</button><button data-t="say">Say it aloud</button><button data-t="careful">Careful + follow-ups</button><button data-t="model">Model answer</button><button data-t="ai">With Claude</button></div>
+          <div class="tabbody" id="mtBody"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:30px">MapTiler foundations, one screen</h3>
+  <div class="found">
+    <div><h4>Reference styles and variants</h4><p>A reference style sets purpose and detail: <b>Streets</b> (default, v4), <b>Outdoor</b>, <b>Winter</b>, <b>Topo</b>, <b>Satellite / Hybrid</b>, <b>Dataviz</b>, <b>Backdrop</b>, <b>Base</b>, <b>Bright</b>, <b>Ocean</b>, <b>Landscape</b>, <b>Aquarelle</b>. Variants (light, dark, pastel…) keep the detail and change the colours. Your work would be owning these.</p></div>
+    <div><h4>Three ways to customise</h4><p><b>Map Designer</b> in MapTiler Cloud (no code, gives a style id). <b>Edit style.json</b> (precise, in Git, reviewed in PRs). <b>Runtime JS</b> (setPaintProperty, setFilter, addLayer with beforeId). Customers use all three, so a style must survive all three.</p></div>
+    <div><h4>Endpoints you'll type</h4><pre>maps/{id}/style.json?key=…      a style (streets-v4, dataviz-light, or a Map Designer id)
+tiles/v3/tiles.json?key=…       OpenMapTiles vector tiles
+fonts/{fontstack}/{range}.pbf   glyphs
+tiles/terrain-rgb-v2/…          raster-dem for terrain + hillshade
+tiles/satellite-v2/…            imagery
+maps/{id}/{z}/{x}/{y}.png       the same style as raster (Leaflet)</pre></div>
+    <div><h4>The schema behind every style</h4><p>OpenMapTiles source layers: <code>water</code>, <code>waterway</code>, <code>landcover</code>, <code>landuse</code>, <code>park</code>, <code>boundary</code>, <code>transportation</code>, <code>transportation_name</code>, <code>building</code>, <code>poi</code>, <code>place</code>, <code>water_name</code>, <code>housenumber</code>, <code>mountain_peak</code>, <code>aerodrome_label</code>. Fields: <code>class</code>, <code>subclass</code>, <code>rank</code>, <code>brunnel</code>, <code>layer</code>, <code>render_height</code>, <code>name</code>, <code>name:en</code>, <code>name:latin</code>.</p></div>
+    <div><h4>The SDK in five lines</h4><pre>import { Map, MapStyle, config } from "@maptiler/sdk";
+config.apiKey = KEY;
+const map = new Map({ container: "map",
+  style: MapStyle.STREETS,   // or "dataviz-light", or a style id
+  center: [17.25, 49.59], zoom: 12, terrain: true });</pre><p>It adds style names, setLanguage, terrain in one option, globe with halo and space, controls and helpers on top of MapLibre. Events: <code>load</code> → <code>ready</code> → <code>loadWithTerrain</code>.</p></div>
+    <div><h4>Keys and style metadata</h4><p>Restrict keys to allowed origins; never commit them (env.js is gitignored here, Pages writes it from a secret). Styles keep SDK settings in <code>metadata</code>: <code>maptiler.halo</code>, <code>maptiler.space</code>, <code>maptiler:language</code>. Customers reference styles by id, so every style update reaches them without code changes: style changes need care and review.</p></div>
   </div>
 </section>
 
@@ -178,26 +225,28 @@
 <!-- ───────────── MOCK ───────────── -->
 <section id="mock">
   <h2>Mock interview</h2>
-  <p class="lead">Get a random exercise with the answers hidden. You have three minutes: say what you see, what you'd change, and why. The coaching unlocks when time is up.</p>
+  <p class="lead">Pick a random exercise with the answers and the model map hidden. Take as long as you like: say what you see, which principle applies, what you'd choose and how you'd write it. Reveal when you're ready.</p>
   <div class="mock">
     <button class="pri" id="bMock">Give me a random exercise</button>
-    <span class="timer" id="timer" aria-live="off">3:00</span>
-    <button id="bStop">Stop and reveal</button>
+    <button id="bStop">Reveal answers</button>
   </div>
   <h3 style="margin-top:24px">Questions they may ask without code</h3>
   <div class="qa" id="qa"></div>
 </section>
 
-<footer>Labtown is a made-up town; its data follows the OpenMapTiles schema that MapTiler's tiles use. Rendering: MapLibre GL JS 5 (bundled). Fonts: Noto Sans glyphs (bundled). No API key is used or needed on this page.</footer>
+<footer>Labtown is a made-up town; its data follows the OpenMapTiles schema that MapTiler's tiles use. Rendering: MapLibre GL JS 5 (bundled). Fonts: Noto Sans glyphs (bundled). The MapTiler section uses your own key from env.js when it is present; nothing else needs a key.</footer>
 </main>
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="fonts.js"></script>
+<script src="env.js"></script>
+<script src="docs.js"></script>
 <script src="data.js"></script>
 <script src="style.js"></script>
 <script src="exercises.js"></script>
 <script src="content.js"></script>
 <script src="app.js"></script>
+<script src="maptiler.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#fReader,#fScale,#fData,#fDecision,#fLimits,#fProof').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
