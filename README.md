@@ -11,6 +11,7 @@ A practice page for a map designer technical interview. Open `index.html` throug
 - **Where I start**: the style built bottom-up in 7 steps, with the code each step adds.
 - **How I use Claude**: the six-part brief (reader, scale, data, decision, limits, proof), weak vs strong prompts with critiques, a prompt builder.
 - **MapTiler**: 7 runtime tasks on real MapTiler styles (needs your key in `env.js`, see below) and a one-screen foundations sheet.
+- **Interview answers** (`answers.html`): 66 likely interview questions in two columns. Each answer runs principle → example → problem (if needed) → solution → what I'm open to.
 - **Practice mode**: a random exercise with the answers hidden until you reveal them.
 
 Everything is local: MapLibre GL JS 5.24.2 (`vendor/`, BSD-3 licence), Noto Sans glyphs (embedded in `fonts.js`, OFL, from protomaps/basemaps-assets),
